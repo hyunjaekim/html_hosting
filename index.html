@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>인과 관계 사슬 다이어그램</title>
+<style>
+  :root {
+    --bg: #f8f9fa;
+    --bg-secondary: #ffffff;
+    --text: #1a1a2e;
+    --text-secondary: #555;
+    --border: #ddd;
+    --line: #888;
+    --core-bg: #dc2626;
+    --core-text: #fff;
+    --core-border: #b91c1c;
+    --result1-bg: #f97316;
+    --result1-text: #fff;
+    --result1-border: #ea580c;
+    --result2-bg: #ef4444;
+    --result2-text: #fff;
+    --result2-border: #dc2626;
+    --cause1-bg: #f59e0b;
+    --cause1-text: #1a1a2e;
+    --cause1-border: #d97706;
+    --cause2-bg: #b91c1c;
+    --cause2-text: #fff;
+    --cause2-border: #991b1b;
+    --ref-bg: #6b7280;
+    --ref-text: #fff;
+    --ref-border: #4b5563;
+    --divider: #dc2626;
+    --bypass-bg: #7c3aed;
+    --bypass-text: #fff;
+    --bypass-border: #6d28d9;
+    --bypass-line: #8b5cf6;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a;
+      --bg-secondary: #1e293b;
+      --text: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --border: #334155;
+      --line: #64748b;
+      --core-bg: #991b1b;
+      --core-text: #fecaca;
+      --core-border: #dc2626;
+      --result1-bg: #9a3412;
+      --result1-text: #fed7aa;
+      --result1-border: #ea580c;
+      --result2-bg: #991b1b;
+      --result2-text: #fecaca;
+      --result2-border: #ef4444;
+      --cause1-bg: #92400e;
+      --cause1-text: #fef3c7;
+      --cause1-border: #f59e0b;
+      --cause2-bg: #7f1d1d;
+      --cause2-text: #fecaca;
+      --cause2-border: #dc2626;
+      --ref-bg: #374151;
+      --ref-text: #d1d5db;
+      --ref-border: #6b7280;
+      --divider: #ef4444;
+      --bypass-bg: #5b21b6;
+      --bypass-text: #ddd6fe;
+      --bypass-border: #7c3aed;
+      --bypass-line: #7c3aed;
+    }
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    padding: 24px 16px;
+    min-height: 100vh;
+  }
+
+  .container { max-width: 1600px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .subtitle { text-align: center; font-size: 13px; color: var(--text-secondary); margin-bottom: 20px; }
+
+  /* ── Page Layout: 2-column ── */
+  .page-layout { display: flex; gap: 20px; align-items: flex-start; }
+  .diagram-column { flex: 3; min-width: 0; position: relative; }
+  .paths-column {
+    flex: 1; min-width: 320px; max-width: 400px;
+    position: sticky; top: 16px;
+    max-height: calc(100vh - 32px); overflow-y: auto;
+  }
+
+  .main-layout { display: flex; gap: 16px; align-items: stretch; }
+  .main-chain { flex: 3; min-width: 0; }
+
+  /* ── Bypass Panel ── */
+  .bypass-panel {
+    flex: 1; min-width: 200px; max-width: 260px;
+    border: 2px dashed var(--bypass-border); border-radius: 14px;
+    padding: 16px 14px;
+    background: color-mix(in srgb, var(--bypass-bg) 6%, var(--bg));
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .bypass-panel-title {
+    text-align: center; font-size: 11px; font-weight: 700;
+    color: var(--bypass-border); letter-spacing: 1px;
+    padding-bottom: 10px; border-bottom: 1px dashed var(--bypass-border);
+  }
+  .bypass-panel-desc {
+    text-align: center; font-size: 10px; color: var(--text-secondary); line-height: 1.6;
+  }
+  .bypass-path {
+    background: var(--bg-secondary); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px;
+  }
+  .bypass-path-label {
+    font-size: 9px; font-weight: 600; color: var(--bypass-border);
+    letter-spacing: 0.5px; margin-bottom: 8px; text-transform: uppercase;
+  }
+  .bypass-node {
+    border-radius: 8px; padding: 6px 8px; font-size: 10px; line-height: 1.4;
+    text-align: center; border: 2px solid; margin-bottom: 4px;
+  }
+  .bypass-node:last-child { margin-bottom: 0; }
+  .bypass-arrow { text-align: center; color: var(--bypass-line); font-size: 13px; margin: 3px 0; font-weight: 700; }
+  .bypass-note { font-size: 9px; color: var(--text-secondary); text-align: center; font-style: italic; margin-top: 3px; }
+  .node-bypass-cause1 { background: var(--cause1-bg); color: var(--cause1-text); border-color: var(--bypass-border); }
+  .node-bypass-cause2 { background: var(--cause2-bg); color: var(--cause2-text); border-color: var(--bypass-border); }
+  .node-bypass-result1 { background: var(--result1-bg); color: var(--result1-text); border-color: var(--bypass-border); }
+  .node-bypass-result2 { background: var(--result2-bg); color: var(--result2-text); border-color: var(--bypass-border); }
+
+  /* ── Legend ── */
+  .legend { margin-bottom: 20px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 10px; justify-content: center; }
+  .legend-item { display: flex; align-items: center; gap: 4px; }
+  .legend-swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.1); }
+
+  /* ── Layers ── */
+  .layer { position: relative; margin-bottom: 16px; }
+  .layer-label {
+    position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+    font-size: 10px; font-weight: 600; color: var(--text-secondary);
+    writing-mode: vertical-rl; text-orientation: mixed;
+    letter-spacing: 2px; width: 32px; text-align: center;
+  }
+  .layer-content { margin-left: 40px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  /* ── Nodes ── */
+  .node {
+    border-radius: 10px; padding: 8px 12px; font-size: 11px; line-height: 1.5;
+    min-width: 110px; max-width: 180px; text-align: center;
+    border: 2px solid; position: relative; flex-shrink: 0;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .node-id { font-weight: 700; font-size: 9px; display: block; margin-bottom: 2px; opacity: 0.85; }
+  .node-title { font-weight: 600; font-size: 11px; display: block; margin-bottom: 2px; }
+  .node-sub { font-size: 9px; opacity: 0.8; display: block; }
+  .node-facts { font-size: 8px; opacity: 0.6; display: block; margin-top: 2px; }
+
+  .node-core {
+    background: var(--core-bg); color: var(--core-text); border-color: var(--core-border);
+    min-width: 240px; max-width: 320px; padding: 12px 16px;
+    box-shadow: 0 4px 20px rgba(220, 38, 38, 0.3);
+  }
+  .node-core .node-title { font-size: 14px; }
+  .node-core .node-sub { font-size: 10px; }
+
+  .node-result1 { background: var(--result1-bg); color: var(--result1-text); border-color: var(--result1-border); }
+  .node-result2 { background: var(--result2-bg); color: var(--result2-text); border-color: var(--result2-border); }
+  .node-cause1 { background: var(--cause1-bg); color: var(--cause1-text); border-color: var(--cause1-border); }
+  .node-cause2 { background: var(--cause2-bg); color: var(--cause2-text); border-color: var(--cause2-border); }
+  .node-ref { background: var(--ref-bg); color: var(--ref-text); border-color: var(--ref-border); border-style: dashed; }
+
+  /* ── Root cause emphasis ── */
+  .node-root {
+    min-width: 240px; max-width: 320px;
+    box-shadow: 0 4px 20px rgba(185, 28, 28, 0.3);
+    border-width: 3px;
+  }
+  .node-root .node-title { font-size: 13px; }
+
+  /* ── Supporting evidence group (보조 근거) ── */
+  .node-support {
+    border-style: dashed;
+    opacity: 0.85;
+    min-width: 100px; max-width: 150px;
+    font-size: 10px;
+  }
+  .node-support .node-title { font-size: 10px; }
+  .node-support .node-sub { font-size: 8px; }
+  .support-label {
+    font-size: 8px; color: var(--text-secondary); font-style: italic;
+    text-align: center; margin-top: 2px;
+  }
+
+  /* ── Internal Chain (G4→G10, G6b→G6a) ── */
+  .internal-chain {
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+  }
+  .internal-chain .chain-arrow {
+    color: var(--cause1-border); font-size: 12px; font-weight: 700;
+    margin: 1px 0; line-height: 1;
+  }
+  .internal-chain .chain-label {
+    font-size: 8px; color: var(--text-secondary); font-style: italic;
+    margin-top: -1px; margin-bottom: 1px;
+  }
+  .internal-chain .node { margin: 0; }
+
+  .divider {
+    margin: 20px 0; margin-left: 40px; border: none;
+    height: 2px; background: var(--divider); position: relative; opacity: 0.6;
+  }
+  .divider::after {
+    content: '문제 ↑ ── 원인 ↓';
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    background: var(--bg); padding: 4px 14px;
+    font-size: 10px; font-weight: 600; color: var(--divider); letter-spacing: 1px;
+  }
+
+  .arrow-section { display: flex; justify-content: center; margin: 4px 0; margin-left: 40px; }
+  .arrow-section .arrows { display: flex; gap: 16px; }
+  .arrow-up { color: var(--line); font-size: 14px; opacity: 0.5; }
+
+  /* ── Connections (right sidebar) ── */
+  .connections {
+    padding: 16px 16px;
+    background: var(--bg-secondary); border-radius: 12px; border: 1px solid var(--border);
+  }
+  .connections h2 { font-size: 13px; margin-bottom: 12px; }
+  .conn-group { margin-bottom: 12px; }
+  .conn-group h3 { font-size: 11px; font-weight: 600; margin-bottom: 6px; color: var(--text-secondary); }
+  .conn-item {
+    font-size: 11px; line-height: 1.7; padding: 3px 4px 3px 10px;
+    border-left: 2px solid var(--border); margin-bottom: 3px;
+  }
+  .conn-item.conn-bypass { border-left-color: var(--bypass-border); }
+  .conn-item .arr { color: var(--line); font-weight: 600; margin: 0 2px; }
+  .conn-num { display: inline-block; width: 16px; font-size: 10px; font-weight: 700; color: var(--text-secondary); opacity: 0.6; margin-right: 2px; flex-shrink: 0; }
+  .tag { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 9px; font-weight: 600; margin-right: 1px; }
+  .tag-core { background: var(--core-bg); color: var(--core-text); }
+  .tag-r1 { background: var(--result1-bg); color: var(--result1-text); }
+  .tag-r2 { background: var(--result2-bg); color: var(--result2-text); }
+  .tag-c1 { background: var(--cause1-bg); color: var(--cause1-text); }
+  .tag-c2 { background: var(--cause2-bg); color: var(--cause2-text); }
+  .tag-bypass { background: var(--bypass-bg); color: var(--bypass-text); }
+  .conn-desc { opacity: 0.6; font-size: 10px; margin-left: 4px; }
+
+  /* ── Hover Highlight ── */
+  .node, .bypass-node { transition: opacity 0.2s ease; }
+  .diagram-dimmed .node,
+  .diagram-dimmed .bypass-node,
+  .diagram-dimmed .bypass-arrow,
+  .diagram-dimmed .bypass-note,
+  .diagram-dimmed .chain-arrow,
+  .diagram-dimmed .chain-label,
+  .diagram-dimmed .arrow-up { opacity: 0.12; transition: opacity 0.2s ease; }
+  .diagram-dimmed .node.node-highlighted,
+  .diagram-dimmed .bypass-node.node-highlighted { opacity: 1; box-shadow: 0 0 16px rgba(0,0,0,0.25); }
+  .conn-item { cursor: default; transition: background 0.15s; border-radius: 4px; }
+  .conn-item:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+  .conn-svg { position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: visible; }
+  .conn-line { stroke-width: 2; stroke-linecap: round; fill: none; stroke: var(--line); stroke-opacity: 0.38; }
+  .conn-arrow-head { fill: var(--line); opacity: 0.38; }
+  @media (prefers-color-scheme: dark) {
+    .diagram-dimmed .node.node-highlighted,
+    .diagram-dimmed .bypass-node.node-highlighted { box-shadow: 0 0 20px rgba(255,255,255,0.15); }
+  }
+
+  /* ── Scrollbar (paths column) ── */
+  .paths-column::-webkit-scrollbar { width: 4px; }
+  .paths-column::-webkit-scrollbar-track { background: transparent; }
+  .paths-column::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 1100px) {
+    .page-layout { flex-direction: column; }
+    .paths-column { position: static; max-width: 100%; max-height: none; min-width: 0; }
+    .connections { margin-top: 24px; }
+  }
+  @media (max-width: 768px) {
+    .main-layout { flex-direction: column; }
+    .bypass-panel { max-width: 100%; flex-direction: row; flex-wrap: wrap; }
+    .bypass-path { flex: 1; min-width: 200px; }
+    .layer-content { gap: 6px; }
+    .node { min-width: 100px; max-width: 160px; padding: 8px 10px; }
+    .node-core { min-width: 220px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>인과 관계 사슬 다이어그램</h1>
+  <p class="subtitle">↑ 아래에서 위로 읽습니다 · 이니셔티브 문제 분석 (확정)</p>
+
+  <div class="page-layout">
+
+    <!-- ====== 왼쪽: 다이어그램 ====== -->
+    <div class="diagram-column">
+
+      <div class="legend">
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--result2-bg)"></div>2차 결과</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--result1-bg)"></div>1차 결과</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--core-bg)"></div>핵심 문제</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--cause1-bg)"></div>1차 원인</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--cause2-bg)"></div>2차 원인</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--cause2-bg);box-shadow:0 0 0 2px var(--core-border)"></div>근본 원인</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--cause2-bg);border:2px dashed var(--cause2-border)"></div>보조 근거</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--ref-bg);border-style:dashed"></div>참조 사례</div>
+        <div class="legend-item"><div class="legend-swatch" style="background:var(--bypass-bg);border:2px dashed var(--bypass-border)"></div>단절 경로</div>
+      </div>
+
+      <div class="main-layout">
+
+        <!-- 주 인과 사슬 -->
+        <div class="main-chain">
+
+          <!-- 2차 결과 -->
+          <div class="layer">
+            <div class="layer-label">2차 결과</div>
+            <div class="layer-content">
+              <div class="node node-result2">
+                <span class="node-id">G13</span>
+                <span class="node-title">성과 미달과 방치</span>
+                <span class="node-sub">기대 성과에 미달하고<br>개선연구로 이어지지 않는다</span>
+                <span class="node-facts">F31, F32, F33</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-section"><div class="arrows"><span class="arrow-up">↑</span></div></div>
+
+          <!-- 1차 결과 -->
+          <div class="layer">
+            <div class="layer-label">1차 결과</div>
+            <div class="layer-content">
+              <div class="node node-result1">
+                <span class="node-id">G11</span>
+                <span class="node-title">제품 반영 부재</span>
+                <span class="node-sub">연구 결과가 제품에<br>반영되지 않았다</span>
+                <span class="node-facts">F21, F26</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-section"><div class="arrows"><span class="arrow-up">↑</span></div></div>
+
+          <!-- 핵심 문제 -->
+          <div class="layer">
+            <div class="layer-label">핵심 문제</div>
+            <div class="layer-content">
+              <div class="node node-core">
+                <span class="node-id">G9</span>
+                <span class="node-title">연구의 장기화</span>
+                <span class="node-sub">개별 연구가 당초 계획보다 오래 걸리며,<br>완료되지 않은 채 지속되는 연구가 다수 존재한다</span>
+                <span class="node-facts">F3, F23, F27, F28, F29</span>
+              </div>
+            </div>
+          </div>
+
+          <hr class="divider">
+
+          <!-- 1차 원인 -->
+          <div class="layer">
+            <div class="layer-label">1차 원인</div>
+            <div class="layer-content">
+              <div class="node node-cause1">
+                <span class="node-id">G2</span>
+                <span class="node-title">중단·축소 이력 부재</span>
+                <span class="node-sub">멈추거나 줄인<br>공식 기록이 없다</span>
+                <span class="node-facts">F1, F2, F40</span>
+              </div>
+              <div class="node node-cause1">
+                <span class="node-id">G3</span>
+                <span class="node-title">운영 조건 미확인</span>
+                <span class="node-sub">운영 맥락을 모른 채 시작하고<br>진행 중에도 검토하지 않는다</span>
+                <span class="node-facts">F7, F8, F37</span>
+              </div>
+              <div class="internal-chain">
+                <div class="node node-cause1">
+                  <span class="node-id">G10</span>
+                  <span class="node-title">대안 경로 부재</span>
+                  <span class="node-sub">연구가 지연되어도<br>대체 계획이 없다</span>
+                  <span class="node-facts">F24, F25, F41, F48</span>
+                </div>
+                <div class="chain-arrow">↑</div>
+                <div class="chain-label">일정 낙관 → 대안 필요성 미인식</div>
+                <div class="node node-cause1">
+                  <span class="node-id">G4</span>
+                  <span class="node-title">일정 계획 불완전</span>
+                  <span class="node-sub">실제 소요 작업과<br>가용 시간 미반영</span>
+                  <span class="node-facts">F9–F12</span>
+                </div>
+              </div>
+              <div class="node node-cause1">
+                <span class="node-id">G5</span>
+                <span class="node-title">분기 후 미조정</span>
+                <span class="node-sub">분기해도<br>줄이지 않는다</span>
+                <span class="node-facts">F13, F14</span>
+              </div>
+              <div class="internal-chain">
+                <div class="node node-cause1">
+                  <span class="node-id">G6a</span>
+                  <span class="node-title">재작업 반복</span>
+                  <span class="node-sub">같은 작업이 반복된다</span>
+                  <span class="node-facts">F15, F18</span>
+                </div>
+                <div class="chain-arrow">↑</div>
+                <div class="chain-label">품질 미달 → 재작업</div>
+                <div class="node node-cause1">
+                  <span class="node-id">G6b</span>
+                  <span class="node-title">품질 미달</span>
+                  <span class="node-sub">산출물이 기대 수준에<br>도달하지 못한다</span>
+                  <span class="node-facts">F19</span>
+                </div>
+              </div>
+              <div class="node node-cause1">
+                <span class="node-id">G15</span>
+                <span class="node-title">판정 제약</span>
+                <span class="node-sub">결과가 있어도<br>결론을 내기 어렵다</span>
+                <span class="node-facts">F35, F43, F38</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-section"><div class="arrows"><span class="arrow-up">↑</span><span class="arrow-up">↑</span><span class="arrow-up">↑</span><span class="arrow-up">↑</span><span class="arrow-up">↑</span></div></div>
+
+          <!-- 2차 원인 -->
+          <div class="layer">
+            <div class="layer-label">2차 원인</div>
+            <div class="layer-content">
+              <div class="node node-cause2">
+                <span class="node-id">G14</span>
+                <span class="node-title">실험 수행 제약</span>
+                <span class="node-sub">실험 자체를<br>수행하기 어렵다</span>
+                <span class="node-facts">F34, F42</span>
+              </div>
+              <div class="node node-cause2">
+                <span class="node-id">G12</span>
+                <span class="node-title">운영 데이터 접근 제약</span>
+                <span class="node-sub">도입된 기능의 데이터를<br>조회·분석하기 어렵다</span>
+                <span class="node-facts">F30, F44</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-section"><div class="arrows"><span class="arrow-up">↑</span><span class="arrow-up">↑</span></div></div>
+
+          <!-- 근본 원인 -->
+          <div class="layer">
+            <div class="layer-label">근본 원인</div>
+            <div class="layer-content">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="node node-cause2 node-root">
+                  <span class="node-id">G16</span>
+                  <span class="node-title">외부 검토·피드백 부재</span>
+                  <span class="node-sub">연구 과정 전반에<br>외부 시각이 개입하지 않는다</span>
+                  <span class="node-facts">F39, F49, F50</span>
+                </div>
+                <div>
+                  <div class="node node-cause2 node-support">
+                    <span class="node-id">G7</span>
+                    <span class="node-title">단일 인력 집중</span>
+                    <span class="node-sub">한 사람이 과제<br>전 단계를 수행</span>
+                    <span class="node-facts">F16, F17</span>
+                  </div>
+                  <div class="support-label">보조 근거 (배경 조건)</div>
+                </div>
+              </div>
+              <div class="node node-cause2 node-root">
+                <span class="node-id">G1</span>
+                <span class="node-title">판단 기준·절차 부재</span>
+                <span class="node-sub">계속·중단 판단 기준이<br>정의되어 있지 않다</span>
+                <span class="node-facts">F4, F5, F6</span>
+              </div>
+            </div>
+          </div>
+
+          <br>
+
+          <!-- 참조 -->
+          <div class="layer">
+            <div class="layer-label">참조</div>
+            <div class="layer-content">
+              <div class="node node-ref">
+                <span class="node-id">G17</span>
+                <span class="node-title">과거 조기 종료 사례</span>
+                <span class="node-sub">공식 절차 없이 범위를 명확히<br>정하고 빠르게 판단한 사례</span>
+                <span class="node-facts">F45, F46, F47</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 단절 경로 패널 -->
+        <div class="bypass-panel">
+          <div class="bypass-panel-title">단절 경로</div>
+          <div class="bypass-panel-desc">
+            핵심 문제(G9)를 거치지 않고<br>
+            원인에서 결과로 직접 이어지는 경로
+          </div>
+
+          <div class="bypass-path">
+            <div class="bypass-path-label">경로 1 · 연결 단절</div>
+            <div class="bypass-node node-bypass-result1">
+              <strong>G11</strong> 제품 반영 부재
+            </div>
+            <div class="bypass-arrow">↑</div>
+            <div class="bypass-node node-bypass-cause1">
+              <strong>G8</strong> 연결 절차·형태 부재
+              <div style="font-size:8px;opacity:0.7;margin-top:2px">F20, F22, F36</div>
+            </div>
+            <div class="bypass-note">
+              연구가 제때 끝나더라도<br>넘기는 절차가 없으면<br>제품에 반영되지 않는다
+            </div>
+          </div>
+
+          <div class="bypass-path">
+            <div class="bypass-path-label">경로 2 · 검증 단절</div>
+            <div class="bypass-node node-bypass-result2">
+              <strong>G13</strong> 성과 미달과 방치
+            </div>
+            <div class="bypass-arrow">↑</div>
+            <div class="bypass-node node-bypass-cause2">
+              <strong>G12</strong> 운영 데이터 접근 제약
+              <div style="font-size:8px;opacity:0.7;margin-top:2px">F30, F44</div>
+            </div>
+            <div class="bypass-note">
+              제품에 도달하더라도<br>데이터가 없으면 성과를<br>측정할 수 없어 방치된다
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ====== 오른쪽: 인과 관계 경로 (sticky) ====== -->
+    <div class="paths-column">
+      <div class="connections">
+        <h2>인과 관계 경로</h2>
+
+        <div class="conn-group">
+          <h3>주 경로: 원인 → 핵심 문제(G9) → 결과</h3>
+          <div class="conn-item">
+            <span class="conn-num">①</span>
+            <span class="tag tag-c2">G1</span> 판단 기준 부재
+            <span class="arr">→</span>
+            <span class="tag tag-c1">G2</span> <span class="tag tag-c1">G5</span> 판단·조정 불가
+            <span class="arr">→</span>
+            <span class="tag tag-core">G9</span>
+            <br><span class="conn-desc">· 기준이 없어 판단 근거 부재 (F4), 절차가 없어 조정 방법 부재 (F5)</span>
+          </div>
+          <div class="conn-item">
+            <span class="conn-num">②</span>
+            <span class="tag tag-c2">G16</span> 피드백 부재
+            <span class="arr">→</span>
+            <span class="tag tag-c1">G2</span> <span class="tag tag-c1">G5</span> 조정 부재
+            <span class="arr">→</span>
+            <span class="tag tag-core">G9</span>
+            <br><span class="conn-desc">· 피드백이 돌아오지 않아 중단·조정 불가 (F39)</span>
+          </div>
+          <div class="conn-item">
+            <span class="conn-num">③</span>
+            <span class="tag tag-c1">G3</span> 운영 조건 미확인
+            <span class="arr">→</span>
+            가정 변경
+            <span class="arr">→</span>
+            <span class="tag tag-core">G9</span>
+          </div>
+          <div class="conn-item">
+            <span class="conn-num">④</span>
+            <span class="tag tag-c1">G4</span>
+            <span class="arr">→</span>
+            <span class="tag tag-c1">G10</span> 대안 부재
+            <span class="arr">→</span>
+            연구 의존
+            <span class="arr">→</span>
+            <span class="tag tag-core">G9</span>
+            <br><span class="conn-desc">· 일정 낙관 → 대안 필요성 미인식 (F48)</span>
+          </div>
+          <div class="conn-item">
+            <span class="conn-num">⑤</span>
+            <span class="tag tag-c1">G4</span> 일정 불완전
+            <span class="arr">→</span>
+            일정 초과
+            <span class="arr">→</span>
+            <span class="tag tag-core">G9</span>
+          </div>
+          <div class="conn-item">
+            <span class="conn-num">⑥</span>
+            <span class="tag tag-c2">G16</span>
+            <span class="arr">→</span>
+            <span class="tag tag-c1">G6b</span> 품질 미달
+            <span class="arr">→</span>
+            <span class="tag tag-c1">G6a</span>
+            <span class="arr">→</span>
+            <span class="tag tag-core">G9</span>
+            <br><span class="conn-desc">· 산출물 검토 부재 → 품질 미달 → 재작업 (F49)</span>
+          </div>
+          <div class="conn-item">
+            <span class="conn-num">⑦</span>
+            <span class="tag tag-c2">G16</span>
+            <span class="arr">→</span>
+            <span class="tag tag-c1">G4</span> 일정 불완전
+            <span class="arr">→</span>
+            일정 초과
+            <span class="arr">→</span>
+            <span class="tag tag-core">G9</span>
+            <br><span class="conn-desc">· 일정 계획 외부 검증 부재 → 누락 (F50)</span>
+          </div>
+          <div class="conn-item">
+            <span class="conn-num">⑧</span>
+            <span class="tag tag-c2">G14</span> +
+            <span class="tag tag-c2">G12</span>
+            <span class="arr">→</span>
+            <span class="tag tag-c1">G15</span> 판정 제약
+            <span class="arr">→</span>
+            <span class="tag tag-core">G9</span>
+          </div>
+          <div class="conn-item">
+            <span class="conn-num">⑨</span>
+            <span class="tag tag-core">G9</span>
+            <span class="arr">→</span>
+            <span class="tag tag-r1">G11</span> 제품 반영 부재
+            <span class="arr">→</span>
+            <span class="tag tag-r2">G13</span> 방치
+          </div>
+        </div>
+
+        <div class="conn-group">
+          <h3>단절 경로</h3>
+          <div class="conn-item conn-bypass">
+            <span class="conn-num">⑩</span>
+            <span class="tag tag-c1">G8</span> 연결 부재
+            <span class="arr">→</span>
+            <span class="tag tag-r1">G11</span>
+            <br><span class="conn-desc">· 넘기는 절차가 없어 제품에 닿지 않는다</span>
+          </div>
+          <div class="conn-item conn-bypass">
+            <span class="conn-num">⑪</span>
+            <span class="tag tag-c2">G12</span> 데이터 제약
+            <span class="arr">→</span>
+            <span class="tag tag-r2">G13</span>
+            <br><span class="conn-desc">· 데이터가 없어 성과를 측정할 수 없다</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const nodeMap = {};
+  const register = (id, el) => { (nodeMap[id] || (nodeMap[id] = [])).push(el); };
+
+  document.querySelectorAll('.node .node-id').forEach(span => {
+    register(span.textContent.trim(), span.closest('.node'));
+  });
+  document.querySelectorAll('.bypass-node strong').forEach(strong => {
+    register(strong.textContent.trim(), strong.closest('.bypass-node'));
+  });
+
+  const allNodes = [...document.querySelectorAll('.node'), ...document.querySelectorAll('.bypass-node')];
+  const mainLayout = document.querySelector('.main-layout');
+  const diagramCol = document.querySelector('.diagram-column');
+
+  // SVG overlay
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.classList.add('conn-svg');
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', '100%');
+
+  // Single unified arrowhead marker (light gray)
+  const defs = document.createElementNS(NS, 'defs');
+  const marker = document.createElementNS(NS, 'marker');
+  marker.setAttribute('id', 'arrow-unified');
+  marker.setAttribute('markerWidth', '8');
+  marker.setAttribute('markerHeight', '6');
+  marker.setAttribute('refX', '7');
+  marker.setAttribute('refY', '3');
+  marker.setAttribute('orient', 'auto');
+  const poly = document.createElementNS(NS, 'polygon');
+  poly.setAttribute('points', '0 0.5, 7 3, 0 5.5');
+  poly.classList.add('conn-arrow-head');
+  marker.appendChild(poly);
+  defs.appendChild(marker);
+  svg.appendChild(defs);
+  diagramCol.appendChild(svg);
+
+  const GAP = 6; // px gap between arrow endpoint and box border
+
+  /**
+   * Given a box center (cx, cy) with half-dimensions (hw, hh),
+   * and a target point (tx, ty), find the point on the box border
+   * along the line from center to target, then offset by `gap` px outward.
+   */
+  function edgePoint(cx, cy, hw, hh, tx, ty, gap) {
+    const dx = tx - cx, dy = ty - cy;
+    if (dx === 0 && dy === 0) return { x: cx, y: cy };
+
+    // Find intersection with box border (treating box as axis-aligned rect)
+    const adx = Math.abs(dx), ady = Math.abs(dy);
+    let t;
+    if (adx * hh > ady * hw) {
+      // Hits left or right side
+      t = hw / adx;
+    } else {
+      // Hits top or bottom side
+      t = hh / ady;
+    }
+
+    const bx = cx + dx * t;
+    const by = cy + dy * t;
+
+    // Add gap offset along the same direction
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const gx = bx + (dx / dist) * gap;
+    const gy = by + (dy / dist) * gap;
+
+    return { x: gx, y: gy };
+  }
+
+  function clearArrows() {
+    svg.querySelectorAll('.conn-line').forEach(el => el.remove());
+  }
+
+  function drawArrows(groupIds) {
+    clearArrows();
+    const colRect = diagramCol.getBoundingClientRect();
+
+    // Collect node info: center + half-dimensions
+    const nodes = [];
+    groupIds.forEach(id => {
+      const els = nodeMap[id];
+      if (!els || els.length === 0) return;
+      const el = els[0];
+      const r = el.getBoundingClientRect();
+      nodes.push({
+        cx: r.left + r.width / 2 - colRect.left,
+        cy: r.top + r.height / 2 - colRect.top,
+        hw: r.width / 2,
+        hh: r.height / 2
+      });
+    });
+
+    if (nodes.length < 2) return;
+
+    // Draw arrows between consecutive nodes
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const n1 = nodes[i], n2 = nodes[i + 1];
+
+      // Start point: edge of n1 toward n2, with gap
+      const start = edgePoint(n1.cx, n1.cy, n1.hw, n1.hh, n2.cx, n2.cy, GAP);
+      // End point: edge of n2 toward n1, with gap
+      const end = edgePoint(n2.cx, n2.cy, n2.hw, n2.hh, n1.cx, n1.cy, GAP);
+
+      const dx = end.x - start.x, dy = end.y - start.y;
+      const cx = Math.abs(dy) > Math.abs(dx) ? 0 : dx * 0.3;
+      const cy = dy * 0.4;
+      const d = `M${start.x},${start.y} C${start.x + cx},${start.y + cy} ${end.x - cx},${end.y - cy} ${end.x},${end.y}`;
+
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', d);
+      path.classList.add('conn-line');
+      path.setAttribute('marker-end', 'url(#arrow-unified)');
+      svg.appendChild(path);
+    }
+  }
+
+  document.querySelectorAll('.conn-item').forEach(item => {
+    const groupIds = [...item.querySelectorAll('.tag')]
+      .map(t => t.textContent.trim())
+      .filter(t => /^G\d/.test(t));
+
+    item.addEventListener('mouseenter', () => {
+      mainLayout.classList.add('diagram-dimmed');
+      groupIds.forEach(id => {
+        (nodeMap[id] || []).forEach(el => el.classList.add('node-highlighted'));
+      });
+      drawArrows(groupIds);
+    });
+
+    item.addEventListener('mouseleave', () => {
+      mainLayout.classList.remove('diagram-dimmed');
+      allNodes.forEach(el => el.classList.remove('node-highlighted'));
+      clearArrows();
+    });
+  });
+});
+</script>
+</body>
+</html>
